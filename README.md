@@ -290,31 +290,6 @@ All source files are published by the Centers for Medicare & Medicaid Services (
 
 ---
 
-## Demo script (2-minute video)
-
-**Setup** *(before recording)*: DB built, server running, browser open at `localhost:8000`.
-
-**[0:00 – 0:20] The problem**
-> "Every year, U.S. providers lose billions of dollars to claim denials — most of which are preventable. ClaimGuard catches the most common denial triggers before the claim ever leaves your system."
-
-**[0:20 – 0:45] Demo 1 — Clean claim**
-Load *"Clean claim (low risk)"* → Validate.
-> "A knee arthroscopy for a confirmed meniscus derangement, billed at one unit with a specific billable diagnosis. The engine checks all seven rules across 2.2 million NCCI edits and 98,000 ICD codes — score zero, green band, ready to submit."
-
-**[0:45 – 1:15] Demo 2 — NCCI conflict + unspecified diagnosis**
-Load *"NCCI conflict + unspecified DX"* → Validate. Expand the NCCI_PTP evidence.
-> "Two colonoscopy codes that CMS says can never be billed together — High severity. The diagnosis is 'unspecified' — Medium severity, because payers routinely downgrade vague codes. And the diagnosis doesn't clinically support a colonoscopy — another Medium. Score 70, High risk. Every finding cites the exact CMS source file and edit parameters."
-
-**[1:15 – 1:45] Demo 3 — MUE exceeded + necessity mismatch**
-Load *"MUE exceeded + necessity mismatch"* → Validate.
-> "Knee arthroscopy billed at three units — the Medicare Utilization Edit allows one per day. The diagnosis is hyperlipidemia, which has nothing to do with a knee scope. Both caught before submission."
-
-**[1:45 – 2:00] Typeahead + close**
-Clear the claim, type "M23" in the diagnosis field.
-> "Clinicians can search by code or description. Everything runs locally — no data leaves the building, no API keys, no subscriptions. Just fast, deterministic denial prevention at the point of entry."
-
----
-
 ## License
 
 MIT — see [LICENSE](LICENSE) for details.  
