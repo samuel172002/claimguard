@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClaimGuard — Pre-Submission Denial Prevention</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --blue:    #1a73e8;
+      --blue-dk: #1558b0;
+      --blue-lt: #e8f0fe;
+      --green:   #188038;
+      --green-lt:#e6f4ea;
+      --red:     #c5221f;
+      --red-lt:  #fce8e6;
+      --yellow:  #b06000;
+      --yellow-lt:#fef3d0;
+      --gray-1:  #f8f9fa;
+      --gray-2:  #e8eaed;
+      --gray-3:  #9aa0a6;
+      --gray-4:  #5f6368;
+      --text:    #202124;
+      --radius:  8px;
+      --shadow:  0 1px 4px rgba(0,0,0,.12);
+    }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--gray-1);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ---- Header ---- */
+    header {
+      background: var(--blue);
+      color: #fff;
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      height: 60px;
+      box-shadow: 0 2px 6px rgba(0,0,0,.18);
+    }
+    header .logo {
+      font-size: 1.3rem;
+      font-weight: 700;
+      letter-spacing: -.5px;
+    }
+    header .tagline {
+      font-size: .82rem;
+      opacity: .82;
+      margin-top: 1px;
+    }
+
+    /* ---- Layout ---- */
+    main {
+      max-width: 1080px;
+      margin: 32px auto;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 440px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+
+    /* ---- Card ---- */
+    .card {
+      background: #fff;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 24px;
+    }
+    .card-title {
+      font-size: .78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--gray-4);
+      margin-bottom: 16px;
+    }
+
+    /* ---- Form controls ---- */
+    label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: 4px; color: var(--gray-4); }
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      border: 1px solid var(--gray-2);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: .9rem;
+      color: var(--text);
+      background: #fff;
+      transition: border-color .15s;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 2px #c2d4f8; }
+
+    /* ---- Buttons ---- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 18px;
+      border: none;
+      border-radius: 6px;
+      font-size: .88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s, transform .1s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-primary:hover { background: var(--blue-dk); }
+    .btn-ghost { background: transparent; color: var(--blue); border: 1px solid var(--gray-2); }
+    .btn-ghost:hover { background: var(--blue-lt); }
+    .btn-danger { background: transparent; color: var(--red); border: 1px solid var(--gray-2); font-size: .8rem; padding: 4px 10px; }
+    .btn-danger:hover { background: var(--red-lt); }
+    .btn-sm { padding: 5px 12px; font-size: .82rem; }
+
+    /* ---- CPT Lines ---- */
+    #cpt-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+    .cpt-row {
+      background: var(--gray-1);
+      border: 1px solid var(--gray-2);
+      border-radius: 6px;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: 1fr 70px 1fr auto;
+      gap: 8px;
+      align-items: end;
+    }
+    .cpt-row label { font-size: .78rem; }
+    .cpt-row input[type="number"] { width: 100%; }
+
+    /* ---- ICD Typeahead ---- */
+    .typeahead-wrap { position: relative; }
+    .typeahead-input-row { display: flex; gap: 6px; }
+    .typeahead-input-row input { flex: 1; }
+    #icd-dropdown {
+      position: absolute;
+      top: calc(100% + 2px);
+      left: 0; right: 0;
+      background: #fff;
+      border: 1px solid var(--gray-2);
+      border-radius: 6px;
+      box-shadow: 0 4px 16px rgba(0,0,0,.12);
+      z-index: 100;
+      max-height: 220px;
+      overflow-y: auto;
+      display: none;
+    }
+    .dd-item {
+      padding: 9px 12px;
+      cursor: pointer;
+      font-size: .86rem;
+      border-bottom: 1px solid var(--gray-1);
+    }
+    .dd-item:last-child { border-bottom: none; }
+    .dd-item:hover { background: var(--blue-lt); }
+    .dd-code { font-weight: 700; color: var(--blue); margin-right: 8px; }
+    .dd-desc { color: var(--gray-4); }
+
+    #icd-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; min-height: 30px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--blue-lt);
+      color: var(--blue-dk);
+      border-radius: 20px;
+      padding: 4px 10px;
+      font-size: .82rem;
+      font-weight: 600;
+    }
+    .chip-x { cursor: pointer; font-size: 1rem; line-height: 1; opacity: .6; }
+    .chip-x:hover { opacity: 1; }
+
+    /* ---- Demo dropdown ---- */
+    .demo-row { display: flex; gap: 8px; margin-bottom: 20px; align-items: center; }
+    .demo-row select { flex: 1; }
+
+    /* ---- Validate button row ---- */
+    .action-row { display: flex; gap: 10px; align-items: center; margin-top: 20px; }
+    #validate-btn { flex: 1; justify-content: center; font-size: .95rem; padding: 11px; }
+    #loading { display: none; color: var(--gray-4); font-size: .85rem; }
+
+    /* ---- Results panel ---- */
+    #results { display: none; }
+
+    /* ---- Gauge ---- */
+    .gauge-wrap {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      margin-bottom: 20px;
+      padding: 16px 20px;
+      border-radius: var(--radius);
+      border: 2px solid var(--gray-2);
+    }
+    .gauge-wrap.band-Low    { border-color: var(--green);  background: var(--green-lt); }
+    .gauge-wrap.band-Moderate { border-color: #b06000; background: var(--yellow-lt); }
+    .gauge-wrap.band-High   { border-color: var(--red);   background: var(--red-lt); }
+
+    .gauge-score {
+      font-size: 2.8rem;
+      font-weight: 800;
+      line-height: 1;
+      min-width: 72px;
+      text-align: center;
+    }
+    .band-Low    .gauge-score { color: var(--green); }
+    .band-Moderate .gauge-score { color: var(--yellow); }
+    .band-High   .gauge-score { color: var(--red); }
+
+    .gauge-right { flex: 1; }
+    .gauge-band {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .band-Low    .gauge-band { color: var(--green); }
+    .band-Moderate .gauge-band { color: var(--yellow); }
+    .band-High   .gauge-band { color: var(--red); }
+
+    .gauge-bar-track {
+      background: var(--gray-2);
+      border-radius: 4px;
+      height: 8px;
+      overflow: hidden;
+      width: 100%;
+    }
+    .gauge-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width .5s ease;
+    }
+    .band-Low    .gauge-bar-fill { background: var(--green); }
+    .band-Moderate .gauge-bar-fill { background: var(--yellow); }
+    .band-High   .gauge-bar-fill { background: var(--red); }
+
+    /* ---- Clean banner ---- */
+    .clean-banner {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--green-lt);
+      border: 1px solid var(--green);
+      border-radius: var(--radius);
+      color: var(--green);
+      font-weight: 700;
+      font-size: .95rem;
+    }
+    .clean-icon { font-size: 1.5rem; }
+
+    /* ---- Findings ---- */
+    .findings-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .findings-header h3 { font-size: .88rem; color: var(--gray-4); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+    .findings-count {
+      background: var(--red-lt);
+      color: var(--red);
+      font-size: .78rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 20px;
+    }
+
+    .finding {
+      border: 1px solid var(--gray-2);
+      border-radius: var(--radius);
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+    .finding-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      background: #fff;
+      cursor: pointer;
+      user-select: none;
+    }
+    .finding-header:hover { background: var(--gray-1); }
+
+    .badge {
+      font-size: .72rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .badge-high     { background: var(--red-lt);    color: var(--red); }
+    .badge-medium   { background: var(--yellow-lt); color: var(--yellow); }
+    .badge-low      { background: var(--blue-lt);   color: var(--blue-dk); }
+    .badge-rule     { background: var(--gray-2);    color: var(--gray-4); font-weight: 700; font-size: .72rem; }
+
+    .finding-message { font-size: .88rem; line-height: 1.5; flex: 1; }
+
+    .finding-evidence {
+      display: none;
+      padding: 10px 14px;
+      background: var(--gray-1);
+      border-top: 1px solid var(--gray-2);
+      font-size: .8rem;
+      color: var(--gray-4);
+    }
+    .finding-evidence.open { display: block; }
+    .finding-chevron { font-size: .75rem; color: var(--gray-3); flex-shrink: 0; margin-top: 3px; }
+
+    /* ---- Group dividers ---- */
+    .severity-group { margin-bottom: 20px; }
+    .severity-label {
+      font-size: .78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--gray-3);
+      margin-bottom: 8px;
+      padding-left: 2px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">ClaimGuard</div>
+    <div class="tagline">Pre-submission denial prevention</div>
+  </div>
+</header>
+
+<main>
+  <!-- ===== Left panel: Claim Builder ===== -->
+  <div class="card">
+    <div class="card-title">Claim Builder</div>
+
+    <!-- Demo dropdown -->
+    <div class="demo-row">
+      <select id="demo-select">
+        <option value="">-- Load a demo claim --</option>
+      </select>
+      <button class="btn btn-ghost btn-sm" id="load-demo-btn">Load</button>
+    </div>
+
+    <!-- CPT Lines -->
+    <div style="margin-bottom:16px">
+      <label style="margin-bottom:8px">CPT / Procedure Lines</label>
+      <div id="cpt-list"></div>
+      <button class="btn btn-ghost btn-sm" id="add-cpt-btn">+ Add CPT line</button>
+    </div>
+
+    <!-- ICD-10 Codes -->
+    <div style="margin-bottom:4px">
+      <label>ICD-10-CM Diagnosis Codes</label>
+      <div class="typeahead-wrap">
+        <div class="typeahead-input-row">
+          <input type="text" id="icd-input" placeholder="Search code or description…" autocomplete="off" />
+          <button class="btn btn-ghost btn-sm" id="add-icd-btn">Add</button>
+        </div>
+        <div id="icd-dropdown"></div>
+      </div>
+      <div id="icd-chips"></div>
+    </div>
+
+    <!-- Validate -->
+    <div class="action-row">
+      <button class="btn btn-primary" id="validate-btn">Validate Claim</button>
+      <span id="loading">Validating…</span>
+    </div>
+  </div>
+
+  <!-- ===== Right panel: Results ===== -->
+  <div id="results" class="card">
+    <div class="card-title">Validation Results</div>
+
+    <!-- Gauge -->
+    <div id="gauge" class="gauge-wrap">
+      <div class="gauge-score" id="gauge-score">—</div>
+      <div class="gauge-right">
+        <div class="gauge-band" id="gauge-band">—</div>
+        <div style="font-size:.82rem;color:var(--gray-4);margin-bottom:8px">Denial Risk Score (0–100)</div>
+        <div class="gauge-bar-track"><div class="gauge-bar-fill" id="gauge-fill" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <!-- Clean banner (shown when 0 findings) -->
+    <div id="clean-banner" class="clean-banner" style="display:none">
+      <span class="clean-icon">&#10003;</span>
+      <span>Clean claim &mdash; no issues detected, ready to submit.</span>
+    </div>
+
+    <!-- Findings list -->
+    <div id="findings-section" style="display:none">
+      <div class="findings-header">
+        <h3>Findings</h3>
+        <span class="findings-count" id="findings-count">0</span>
+      </div>
+      <div id="findings-list"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+/* ======================================================
+   State
+====================================================== */
+let cptCounter = 0;
+let icdCodes = [];   // array of {code, description}
+let demoClaims = [];
+let icdDebounceTimer = null;
+let selectedDdIdx = -1;
+let ddItems = [];
+
+/* ======================================================
+   CPT Lines
+====================================================== */
+function addCptRow(code = "", units = 1, modifiers = "") {
+  cptCounter++;
+  const id = cptCounter;
+  const row = document.createElement("div");
+  row.className = "cpt-row";
+  row.dataset.id = id;
+  row.innerHTML = `
+    <div>
+      <label>CPT Code</label>
+      <input type="text" class="cpt-code" placeholder="e.g. 29881" value="${esc(code)}" maxlength="7" />
+    </div>
+    <div>
+      <label>Units</label>
+      <input type="number" class="cpt-units" min="1" max="999" value="${units}" />
+    </div>
+    <div>
+      <label>Modifiers (comma-sep)</label>
+      <input type="text" class="cpt-modifiers" placeholder="e.g. 59,LT" value="${esc(modifiers)}" />
+    </div>
+    <div>
+      <button class="btn btn-danger" onclick="removeCptRow(${id})">&#x2715;</button>
+    </div>`;
+  document.getElementById("cpt-list").appendChild(row);
+}
+
+function removeCptRow(id) {
+  const row = document.querySelector(`.cpt-row[data-id="${id}"]`);
+  if (row) row.remove();
+}
+
+document.getElementById("add-cpt-btn").addEventListener("click", () => addCptRow());
+
+/* ======================================================
+   ICD Typeahead
+====================================================== */
+const icdInput = document.getElementById("icd-input");
+const icdDropdown = document.getElementById("icd-dropdown");
+
+function renderDd(items) {
+  ddItems = items;
+  selectedDdIdx = -1;
+  if (!items.length) { icdDropdown.style.display = "none"; return; }
+  icdDropdown.innerHTML = items.map((it, i) =>
+    `<div class="dd-item" data-idx="${i}">
+       <span class="dd-code">${esc(it.code)}</span>
+       <span class="dd-desc">${esc(it.description)}</span>
+     </div>`
+  ).join("");
+  icdDropdown.style.display = "block";
+  icdDropdown.querySelectorAll(".dd-item").forEach(el => {
+    el.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      addIcd(ddItems[+el.dataset.idx]);
+    });
+  });
+}
+
+function closeDd() { icdDropdown.style.display = "none"; ddItems = []; selectedDdIdx = -1; }
+
+icdInput.addEventListener("input", () => {
+  clearTimeout(icdDebounceTimer);
+  const q = icdInput.value.trim();
+  if (!q) { closeDd(); return; }
+  icdDebounceTimer = setTimeout(async () => {
+    try {
+      const res = await fetch(`/api/lookup/icd?q=${encodeURIComponent(q)}`);
+      const items = await res.json();
+      renderDd(items);
+    } catch { closeDd(); }
+  }, 200);
+});
+
+icdInput.addEventListener("keydown", (e) => {
+  const items = icdDropdown.querySelectorAll(".dd-item");
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    selectedDdIdx = Math.min(selectedDdIdx + 1, items.length - 1);
+    items.forEach((el, i) => el.style.background = i === selectedDdIdx ? "var(--blue-lt)" : "");
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    selectedDdIdx = Math.max(selectedDdIdx - 1, -1);
+    items.forEach((el, i) => el.style.background = i === selectedDdIdx ? "var(--blue-lt)" : "");
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    if (selectedDdIdx >= 0 && ddItems[selectedDdIdx]) {
+      addIcd(ddItems[selectedDdIdx]);
+    } else {
+      // manual entry
+      const raw = icdInput.value.trim().toUpperCase();
+      if (raw) addIcd({ code: raw, description: "" });
+    }
+  } else if (e.key === "Escape") {
+    closeDd();
+  }
+});
+
+icdInput.addEventListener("blur", () => setTimeout(closeDd, 150));
+
+document.getElementById("add-icd-btn").addEventListener("click", () => {
+  const raw = icdInput.value.trim().toUpperCase();
+  if (raw) addIcd({ code: raw, description: "" });
+});
+
+function addIcd(item) {
+  if (icdCodes.some(i => i.code === item.code)) { closeDd(); icdInput.value = ""; return; }
+  icdCodes.push(item);
+  renderChips();
+  icdInput.value = "";
+  closeDd();
+}
+
+function removeIcd(code) {
+  icdCodes = icdCodes.filter(i => i.code !== code);
+  renderChips();
+}
+
+function renderChips() {
+  const container = document.getElementById("icd-chips");
+  container.innerHTML = icdCodes.map(it =>
+    `<span class="chip">
+       ${esc(it.code)}${it.description ? " – " + esc(it.description.substring(0, 40)) + (it.description.length > 40 ? "…" : "") : ""}
+       <span class="chip-x" onclick="removeIcd('${esc(it.code)}')">&times;</span>
+     </span>`
+  ).join("");
+}
+
+/* ======================================================
+   Demo Claims
+====================================================== */
+async function loadDemoClaims() {
+  try {
+    const res = await fetch("/api/demo-claims");
+    demoClaims = await res.json();
+    const sel = document.getElementById("demo-select");
+    demoClaims.forEach((d, i) => {
+      const opt = document.createElement("option");
+      opt.value = i;
+      opt.textContent = d.name;
+      sel.appendChild(opt);
+    });
+  } catch (e) { console.error("Could not load demo claims", e); }
+}
+
+document.getElementById("load-demo-btn").addEventListener("click", () => {
+  const idx = document.getElementById("demo-select").value;
+  if (idx === "") return;
+  const demo = demoClaims[+idx];
+  if (!demo) return;
+
+  // Clear current state
+  document.getElementById("cpt-list").innerHTML = "";
+  cptCounter = 0;
+  icdCodes = [];
+
+  // Load CPT lines
+  demo.claim.cpt_lines.forEach(l => {
+    addCptRow(l.code, l.units, (l.modifiers || []).join(","));
+  });
+
+  // Load ICD codes (no descriptions)
+  demo.claim.icd_codes.forEach(code => icdCodes.push({ code, description: "" }));
+  renderChips();
+
+  // Hide old results
+  document.getElementById("results").style.display = "none";
+});
+
+/* ======================================================
+   Validate
+====================================================== */
+document.getElementById("validate-btn").addEventListener("click", async () => {
+  // Auto-flush any ICD code typed but not yet added via the Add button
+  const pendingIcd = icdInput.value.trim().toUpperCase();
+  if (pendingIcd) {
+    addIcd({ code: pendingIcd, description: "" });
+  }
+
+  const cptRows = document.querySelectorAll(".cpt-row");
+  const cpt_lines = [];
+  for (const row of cptRows) {
+    const code = row.querySelector(".cpt-code").value.trim().toUpperCase();
+    const units = parseInt(row.querySelector(".cpt-units").value, 10) || 1;
+    const modRaw = row.querySelector(".cpt-modifiers").value.trim();
+    const modifiers = modRaw ? modRaw.split(",").map(m => m.trim()).filter(Boolean) : [];
+    if (code) cpt_lines.push({ code, units, modifiers });
+  }
+
+  if (!cpt_lines.length && !icdCodes.length) {
+    alert("Please add at least one CPT code or ICD-10 diagnosis code.");
+    return;
+  }
+
+  document.getElementById("loading").style.display = "inline";
+  document.getElementById("validate-btn").disabled = true;
+
+  try {
+    const res = await fetch("/api/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cpt_lines, icd_codes: icdCodes.map(i => i.code) }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      alert("Error: " + (err.detail || res.statusText));
+      return;
+    }
+    const data = await res.json();
+    renderResults(data);
+  } catch (e) {
+    alert("Network error: " + e.message);
+  } finally {
+    document.getElementById("loading").style.display = "none";
+    document.getElementById("validate-btn").disabled = false;
+  }
+});
+
+/* ======================================================
+   Render Results
+====================================================== */
+function renderResults(data) {
+  const panel = document.getElementById("results");
+  panel.style.display = "block";
+
+  // Gauge
+  const gauge = document.getElementById("gauge");
+  gauge.className = "gauge-wrap band-" + data.band;
+  document.getElementById("gauge-score").textContent = data.score;
+  document.getElementById("gauge-band").textContent = data.band + " Risk";
+  document.getElementById("gauge-fill").style.width = data.score + "%";
+
+  // Clean banner vs findings
+  const cleanBanner = document.getElementById("clean-banner");
+  const findingsSection = document.getElementById("findings-section");
+
+  if (data.findings.length === 0) {
+    cleanBanner.style.display = "flex";
+    findingsSection.style.display = "none";
+  } else {
+    cleanBanner.style.display = "none";
+    findingsSection.style.display = "block";
+    document.getElementById("findings-count").textContent = data.findings.length + " issue" + (data.findings.length > 1 ? "s" : "");
+    renderFindings(data.findings);
+  }
+
+  panel.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function renderFindings(findings) {
+  const container = document.getElementById("findings-list");
+  container.innerHTML = "";
+
+  const SEVERITY_ORDER = ["high", "medium", "low"];
+  const SEVERITY_LABEL = { high: "High Severity", medium: "Medium Severity", low: "Low / Informational" };
+
+  SEVERITY_ORDER.forEach(sev => {
+    const group = findings.filter(f => f.severity === sev);
+    if (!group.length) return;
+
+    const groupEl = document.createElement("div");
+    groupEl.className = "severity-group";
+    groupEl.innerHTML = `<div class="severity-label">${SEVERITY_LABEL[sev]}</div>`;
+
+    group.forEach(f => {
+      const el = document.createElement("div");
+      el.className = "finding";
+      el.innerHTML = `
+        <div class="finding-header" onclick="toggleEvidence(this)">
+          <span class="badge badge-${f.severity}">${f.severity.toUpperCase()}</span>
+          <span class="badge badge-rule">${esc(f.rule_id)}</span>
+          <span class="finding-message">${esc(f.message)}</span>
+          <span class="finding-chevron">&#9660;</span>
+        </div>
+        <div class="finding-evidence">
+          <strong>Evidence:</strong> ${esc(f.evidence)}
+        </div>`;
+      groupEl.appendChild(el);
+    });
+    container.appendChild(groupEl);
+  });
+}
+
+function toggleEvidence(headerEl) {
+  const ev = headerEl.nextElementSibling;
+  const chevron = headerEl.querySelector(".finding-chevron");
+  ev.classList.toggle("open");
+  chevron.textContent = ev.classList.contains("open") ? "▲" : "▼";
+}
+
+/* ======================================================
+   Utility
+====================================================== */
+function esc(str) {
+  if (!str) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/* ======================================================
+   Init
+====================================================== */
+addCptRow();
+loadDemoClaims();
+</script>
+</body>
+</html>
